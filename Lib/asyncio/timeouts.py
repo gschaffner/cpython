@@ -2,6 +2,7 @@ import enum
 
 from types import TracebackType
 from typing import final, Optional, Type
+from weakref import WeakKeyDictionary
 
 from . import events
 from . import exceptions
@@ -13,6 +14,9 @@ __all__ = (
     "timeout",
     "timeout_at",
 )
+
+
+_innermost_timeouts = WeakKeyDictionary["tasks.Task", "Timeout"]()
 
 
 class _State(enum.Enum):
@@ -43,6 +47,7 @@ class Timeout:
         self._task: Optional[tasks.Task] = None
         self._when = when
         self._cancellation_msg = f"Cancelled by asyncio.Timeout {id(self):#x}"
+        self._parent_timeout: Optional[Timeout] = None
 
     def when(self) -> Optional[float]:
         """Return the current deadline."""
@@ -57,6 +62,9 @@ class Timeout:
                 f"Cannot change state of {self._state.value} Timeout",
             )
 
+        self._reschedule(when)
+
+    def _reschedule(self, when: Optional[float]) -> None:
         self._when = when
 
         if self._timeout_handler is not None:
@@ -91,6 +99,8 @@ class Timeout:
             raise RuntimeError("Timeout should be used inside a task")
         self._state = _State.ENTERED
         self._task = task
+        self._parent_timeout = _innermost_timeouts.get(task)
+        _innermost_timeouts[task] = self
         self.reschedule(self._when)
         return self
 
@@ -106,12 +116,20 @@ class Timeout:
             self._timeout_handler.cancel()
             self._timeout_handler = None
 
+        if self._parent_timeout is not None:
+            _innermost_timeouts[self._task] = self._parent_timeout
+        else:
+            del _innermost_timeouts[self._task]
+
         if self._state is _State.EXPIRING:
             self._state = _State.EXPIRED
 
             if exc_type is exceptions.CancelledError and len(exc_val.args) > 0 and exc_val.args[0] == self._cancellation_msg:
                 # Since there are no new cancel requests, we're
                 # handling this.
+                if self._parent_timeout is not None:
+                    self._parent_timeout._reschedule(self._parent_timeout._when)
+
                 raise TimeoutError from exc_val
         elif self._state is _State.ENTERED:
             self._state = _State.EXITED
@@ -119,7 +137,7 @@ class Timeout:
         return None
 
     def _on_timeout(self) -> None:
-        assert self._state is _State.ENTERED
+        assert self._state in {_State.ENTERED, _State.EXPIRING}
         self._task.cancel(self._cancellation_msg)
         self._state = _State.EXPIRING
         # drop the reference early
