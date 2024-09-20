@@ -257,7 +257,7 @@ class RunTests(BaseTest):
             return loop
 
         asyncio.set_event_loop_policy(TestPolicy(new_event_loop))
-        with self.assertRaises(asyncio.CancelledError):
+        with self.assertRaises(KeyboardInterrupt):
             asyncio.run(main())
 
     def test_asyncio_run_loop_factory(self):
@@ -406,10 +406,10 @@ class RunnerTests(BaseTest):
         assert threading.current_thread() is threading.main_thread()
 
         async def coro():
-            with self.assertRaises(asyncio.CancelledError):
+            with self.assertRaises(asyncio.CancelledError) as cm:
                 while True:
                     await asyncio.sleep(0)
-            raise asyncio.CancelledError()
+            raise cm.exception
 
         with asyncio.Runner() as runner:
             runner.get_loop().call_later(0.1, interrupt_self)
@@ -421,9 +421,9 @@ class RunnerTests(BaseTest):
         assert threading.current_thread() is threading.main_thread()
 
         async def coro(fut):
-            with self.assertRaises(asyncio.CancelledError):
+            with self.assertRaises(asyncio.CancelledError) as cm:
                 await fut
-            raise asyncio.CancelledError()
+            raise cm.exception
 
         with asyncio.Runner() as runner:
             fut = runner.get_loop().create_future()

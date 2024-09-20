@@ -126,7 +126,13 @@ class EagerTaskFactoryLoopTests:
         async def run():
             t = self.loop.create_task(coro())
             t.cancel('cancellation message')
-            self.assertGreater(t.cancelling(), 0)
+            self.assertTrue(
+                t._must_cancel
+                or (
+                    isinstance(t._fut_waiter, asyncio.Future)
+                    and t._fut_waiter.cancelled()
+                )
+            )
             result = await t
 
         with self.assertRaises(asyncio.CancelledError) as cm:

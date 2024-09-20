@@ -53,6 +53,7 @@ class Runner:
         self._context = None
         self._interrupt_count = 0
         self._set_event_loop = False
+        self._cancellation_msg = f"Cancelled by asyncio.Runner {id(self):#x}"
 
     def __enter__(self):
         self._lazy_init()
@@ -116,11 +117,9 @@ class Runner:
         self._interrupt_count = 0
         try:
             return self._loop.run_until_complete(task)
-        except exceptions.CancelledError:
-            if self._interrupt_count > 0:
-                uncancel = getattr(task, "uncancel", None)
-                if uncancel is not None and uncancel() == 0:
-                    raise KeyboardInterrupt()
+        except exceptions.CancelledError as exc:
+            if len(exc.args) > 0 and exc.args[0] == self._cancellation_msg:
+                raise KeyboardInterrupt()
             raise  # CancelledError
         finally:
             if (sigint_handler is not None
@@ -150,7 +149,7 @@ class Runner:
     def _on_sigint(self, signum, frame, main_task):
         self._interrupt_count += 1
         if self._interrupt_count == 1 and not main_task.done():
-            main_task.cancel()
+            main_task.cancel(self._cancellation_msg)
             # wakeup loop if it is blocked by select() with long timeout
             self._loop.call_soon_threadsafe(lambda: None)
             return

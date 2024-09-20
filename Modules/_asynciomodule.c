@@ -138,7 +138,6 @@ typedef struct {
     PyObject *task_context;
     int task_must_cancel;
     int task_log_destroy_pending;
-    int task_num_cancels_requested;
 } TaskObj;
 
 typedef struct {
@@ -2145,7 +2144,6 @@ _asyncio_Task___init___impl(TaskObj *self, PyObject *coro, PyObject *loop,
     Py_CLEAR(self->task_fut_waiter);
     self->task_must_cancel = 0;
     self->task_log_destroy_pending = 1;
-    self->task_num_cancels_requested = 0;
     Py_INCREF(coro);
     Py_XSETREF(self->task_coro, coro);
 
@@ -2340,15 +2338,6 @@ _asyncio_Task_cancel_impl(TaskObj *self, PyObject *msg)
         Py_RETURN_FALSE;
     }
 
-    self->task_num_cancels_requested += 1;
-
-    // These three lines are controversial.  See discussion starting at
-    // https://github.com/python/cpython/pull/31394#issuecomment-1053545331
-    // and corresponding code in tasks.py.
-    // if (self->task_num_cancels_requested > 1) {
-    //     Py_RETURN_FALSE;
-    // }
-
     if (self->task_fut_waiter) {
         PyObject *res;
         int is_true;
@@ -2374,45 +2363,6 @@ _asyncio_Task_cancel_impl(TaskObj *self, PyObject *msg)
     Py_XINCREF(msg);
     Py_XSETREF(self->task_cancel_msg, msg);
     Py_RETURN_TRUE;
-}
-
-/*[clinic input]
-_asyncio.Task.cancelling
-
-Return the count of the task's cancellation requests.
-
-This count is incremented when .cancel() is called
-and may be decremented using .uncancel().
-[clinic start generated code]*/
-
-static PyObject *
-_asyncio_Task_cancelling_impl(TaskObj *self)
-/*[clinic end generated code: output=803b3af96f917d7e input=b625224d310cbb17]*/
-/*[clinic end generated code]*/
-{
-    return PyLong_FromLong(self->task_num_cancels_requested);
-}
-
-/*[clinic input]
-_asyncio.Task.uncancel
-
-Decrement the task's count of cancellation requests.
-
-This should be used by tasks that catch CancelledError
-and wish to continue indefinitely until they are cancelled again.
-
-Returns the remaining number of cancellation requests.
-[clinic start generated code]*/
-
-static PyObject *
-_asyncio_Task_uncancel_impl(TaskObj *self)
-/*[clinic end generated code: output=58184d236a817d3c input=68f81a4b90b46be2]*/
-/*[clinic end generated code]*/
-{
-    if (self->task_num_cancels_requested > 0) {
-        self->task_num_cancels_requested -= 1;
-    }
-    return PyLong_FromLong(self->task_num_cancels_requested);
 }
 
 /*[clinic input]
@@ -2661,8 +2611,6 @@ static PyMethodDef TaskType_methods[] = {
     _ASYNCIO_TASK_SET_RESULT_METHODDEF
     _ASYNCIO_TASK_SET_EXCEPTION_METHODDEF
     _ASYNCIO_TASK_CANCEL_METHODDEF
-    _ASYNCIO_TASK_CANCELLING_METHODDEF
-    _ASYNCIO_TASK_UNCANCEL_METHODDEF
     _ASYNCIO_TASK_GET_STACK_METHODDEF
     _ASYNCIO_TASK_PRINT_STACK_METHODDEF
     _ASYNCIO_TASK__MAKE_CANCELLED_ERROR_METHODDEF

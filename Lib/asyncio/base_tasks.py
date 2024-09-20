@@ -9,7 +9,7 @@ from . import coroutines
 def _task_repr_info(task):
     info = base_futures._future_repr_info(task)
 
-    if task.cancelling() and not task.done():
+    if task._must_cancel:
         # replace status
         info[0] = 'cancelling'
 

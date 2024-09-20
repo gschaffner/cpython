@@ -124,7 +124,6 @@ class Task(futures._PyFuture):  # Inherit Python Task implementation
         else:
             self._name = str(name)
 
-        self._num_cancels_requested = 0
         self._must_cancel = False
         self._fut_waiter = None
         self._coro = coro
@@ -232,12 +231,6 @@ class Task(futures._PyFuture):  # Inherit Python Task implementation
         self._log_traceback = False
         if self.done():
             return False
-        self._num_cancels_requested += 1
-        # These two lines are controversial.  See discussion starting at
-        # https://github.com/python/cpython/pull/31394#issuecomment-1053545331
-        # Also remember that this is duplicated in _asynciomodule.c.
-        # if self._num_cancels_requested > 1:
-        #     return False
         if self._fut_waiter is not None:
             if self._fut_waiter.cancel(msg=msg):
                 # Leave self._fut_waiter; it may be a Task that
@@ -248,26 +241,6 @@ class Task(futures._PyFuture):  # Inherit Python Task implementation
         self._must_cancel = True
         self._cancel_message = msg
         return True
-
-    def cancelling(self):
-        """Return the count of the task's cancellation requests.
-
-        This count is incremented when .cancel() is called
-        and may be decremented using .uncancel().
-        """
-        return self._num_cancels_requested
-
-    def uncancel(self):
-        """Decrement the task's count of cancellation requests.
-
-        This should be called by the party that called `cancel()` on the task
-        beforehand.
-
-        Returns the remaining number of cancellation requests.
-        """
-        if self._num_cancels_requested > 0:
-            self._num_cancels_requested -= 1
-        return self._num_cancels_requested
 
     def __eager_start(self):
         prev_task = _swap_current_task(self._loop, self)

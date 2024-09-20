@@ -668,50 +668,6 @@ exit:
     return return_value;
 }
 
-PyDoc_STRVAR(_asyncio_Task_cancelling__doc__,
-"cancelling($self, /)\n"
-"--\n"
-"\n"
-"Return the count of the task\'s cancellation requests.\n"
-"\n"
-"This count is incremented when .cancel() is called\n"
-"and may be decremented using .uncancel().");
-
-#define _ASYNCIO_TASK_CANCELLING_METHODDEF    \
-    {"cancelling", (PyCFunction)_asyncio_Task_cancelling, METH_NOARGS, _asyncio_Task_cancelling__doc__},
-
-static PyObject *
-_asyncio_Task_cancelling_impl(TaskObj *self);
-
-static PyObject *
-_asyncio_Task_cancelling(TaskObj *self, PyObject *Py_UNUSED(ignored))
-{
-    return _asyncio_Task_cancelling_impl(self);
-}
-
-PyDoc_STRVAR(_asyncio_Task_uncancel__doc__,
-"uncancel($self, /)\n"
-"--\n"
-"\n"
-"Decrement the task\'s count of cancellation requests.\n"
-"\n"
-"This should be used by tasks that catch CancelledError\n"
-"and wish to continue indefinitely until they are cancelled again.\n"
-"\n"
-"Returns the remaining number of cancellation requests.");
-
-#define _ASYNCIO_TASK_UNCANCEL_METHODDEF    \
-    {"uncancel", (PyCFunction)_asyncio_Task_uncancel, METH_NOARGS, _asyncio_Task_uncancel__doc__},
-
-static PyObject *
-_asyncio_Task_uncancel_impl(TaskObj *self);
-
-static PyObject *
-_asyncio_Task_uncancel(TaskObj *self, PyObject *Py_UNUSED(ignored))
-{
-    return _asyncio_Task_uncancel_impl(self);
-}
-
 PyDoc_STRVAR(_asyncio_Task_get_stack__doc__,
 "get_stack($self, /, *, limit=None)\n"
 "--\n"
@@ -1487,4 +1443,4 @@ skip_optional_pos:
 exit:
     return return_value;
 }
-/*[clinic end generated code: output=127ba6153250d769 input=a9049054013a1b77]*/
+/*[clinic end generated code: output=1ad62f16c6b986b6 input=a9049054013a1b77]*/

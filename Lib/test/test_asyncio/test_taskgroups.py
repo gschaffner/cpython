@@ -773,7 +773,7 @@ class TestTaskGroup(unittest.IsolatedAsyncioTestCase):
                         tg.create_task(raise_exc())
                         await asyncio.sleep(1)
             except* CustomException as err:
-                self.assertEqual(task.cancelling(), 0)
+                self.assertFalse(task._must_cancel)
                 self.assertEqual(len(err.exceptions), 2)
 
             else:
