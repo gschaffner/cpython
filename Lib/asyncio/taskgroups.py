@@ -36,6 +36,7 @@ class TaskGroup:
         self._errors = []
         self._base_error = None
         self._on_completed_fut = None
+        self._cancellation_msg = f"Cancelled by asyncio.TaskGroup {id(self):#x}"
 
     def __repr__(self):
         info = ['']
@@ -73,14 +74,13 @@ class TaskGroup:
                 self._base_error is None):
             self._base_error = exc
 
-        propagate_cancellation_error = \
-            exc if et is exceptions.CancelledError else None
-        if self._parent_cancel_requested:
-            # If this flag is set we *must* call uncancel().
-            if self._parent_task.uncancel() == 0:
-                # If there are no pending cancellations left,
-                # don't propagate CancelledError.
+        if et is exceptions.CancelledError:
+            if len(exc.args) > 0 and exc.args[0] == self._cancellation_msg:
                 propagate_cancellation_error = None
+            else:
+                propagate_cancellation_error = exc
+        else:
+            propagate_cancellation_error = None
 
         if et is not None:
             if not self._aborting:
@@ -185,7 +185,7 @@ class TaskGroup:
 
         for t in self._tasks:
             if not t.done():
-                t.cancel()
+                t.cancel(self._cancellation_msg)
 
     def _on_task_done(self, task):
         self._tasks.discard(task)
@@ -237,4 +237,4 @@ class TaskGroup:
             #                                 # after TaskGroup is finished.
             self._abort()
             self._parent_cancel_requested = True
-            self._parent_task.cancel()
+            self._parent_task.cancel(self._cancellation_msg)

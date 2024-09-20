@@ -42,6 +42,7 @@ class Timeout:
         self._timeout_handler: Optional[events.TimerHandle] = None
         self._task: Optional[tasks.Task] = None
         self._when = when
+        self._cancellation_msg = f"Cancelled by asyncio.Timeout {id(self):#x}"
 
     def when(self) -> Optional[float]:
         """Return the current deadline."""
@@ -90,7 +91,6 @@ class Timeout:
             raise RuntimeError("Timeout should be used inside a task")
         self._state = _State.ENTERED
         self._task = task
-        self._cancelling = self._task.cancelling()
         self.reschedule(self._when)
         return self
 
@@ -109,7 +109,7 @@ class Timeout:
         if self._state is _State.EXPIRING:
             self._state = _State.EXPIRED
 
-            if self._task.uncancel() <= self._cancelling and exc_type is exceptions.CancelledError:
+            if exc_type is exceptions.CancelledError and len(exc_val.args) > 0 and exc_val.args[0] == self._cancellation_msg:
                 # Since there are no new cancel requests, we're
                 # handling this.
                 raise TimeoutError from exc_val
@@ -120,7 +120,7 @@ class Timeout:
 
     def _on_timeout(self) -> None:
         assert self._state is _State.ENTERED
-        self._task.cancel()
+        self._task.cancel(self._cancellation_msg)
         self._state = _State.EXPIRING
         # drop the reference early
         self._timeout_handler = None
